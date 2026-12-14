@@ -29,6 +29,8 @@ export const sessionIdParamsSchema = z.object({ id: uuidSchema }).strict();
 export const joinSessionParamsSchema = z.object({ id: uuidSchema }).strict();
 export const joinSessionQuerySchema = z.object({ invite: z.string().min(43).max(43).regex(/^[A-Za-z0-9_-]+$/) }).strict();
 
+export const joinSocketSchema = z.object({ sessionId: uuidSchema }).strict();
+
 export const chatMessageSchema = z.object({
   sessionId: uuidSchema,
   content: z.string().trim().min(1).max(2000)

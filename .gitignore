@@ -7,4 +7,5 @@ coverage/
 apps/*/.env
 apps/*/.env.local
 *.log
+*.tsbuildinfo
 .DS_Store

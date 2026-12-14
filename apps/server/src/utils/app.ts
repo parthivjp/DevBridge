@@ -1,7 +1,7 @@
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import type { ServerEnv } from "../config/env";
 import { createAuthRouter } from "../modules/auth/routes";
 import { createSessionRouter } from "../modules/sessions/routes";

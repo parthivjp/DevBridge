@@ -6,7 +6,9 @@ import { createSupabaseAdmin } from "../../config/supabase";
 import { requireAuth } from "../../middleware/auth";
 import { validateBody } from "../../middleware/validate";
 import { AuthRepository } from "../auth/repository";
+import { MessageRepository } from "../messages/repository";
 import { SessionRepository, type SessionRecord } from "./repository";
+import { transitionSessionStatus } from "./state";
 
 function hashInvite(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -27,6 +29,7 @@ export function createSessionRouter(env: ServerEnv) {
   const admin = createSupabaseAdmin(env);
   const sessions = new SessionRepository(admin);
   const profiles = new AuthRepository(admin);
+  const messages = new MessageRepository(admin);
   const auth = requireAuth(env);
   router.use(auth);
 
@@ -80,6 +83,9 @@ export function createSessionRouter(env: ServerEnv) {
     const joined = session.student_id === request.authUser!.id
       ? session
       : await sessions.join(session.id, request.authUser!.id);
+    if (session.student_id !== request.authUser!.id) {
+      await messages.add({ sessionId: session.id, senderId: null, type: "system", content: "A student joined the session" });
+    }
     return response.json({ session: joined });
   });
 
@@ -93,6 +99,7 @@ export function createSessionRouter(env: ServerEnv) {
     if (session.status === "active") return response.json({ session });
     if (!session.student_id) return response.status(409).json({ error: { code: "STUDENT_REQUIRED", message: "A student must join before starting" } });
     const started = await sessions.transition(session.id, { status: "active", started_at: new Date().toISOString() });
+    await messages.add({ sessionId: session.id, senderId: null, type: "system", content: "Session started" });
     return response.json({ session: started });
   });
 
@@ -104,6 +111,7 @@ export function createSessionRouter(env: ServerEnv) {
     if (session.mentor_id !== request.authUser!.id) return response.status(403).json({ error: { code: "FORBIDDEN", message: "Only the session mentor can end it" } });
     if (session.status === "ended") return response.json({ session });
     const ended = await sessions.transition(session.id, { status: "ended", ended_at: new Date().toISOString() });
+    await messages.add({ sessionId: session.id, senderId: null, type: "system", content: "Session ended" });
     return response.json({ session: ended });
   });
 
