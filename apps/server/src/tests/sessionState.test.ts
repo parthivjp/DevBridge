@@ -12,6 +12,10 @@ describe("session state machine", () => {
   });
 
   it("does not start an ended session", () => {
-    expect(transitionSessionStatus("ended", "start")).toBe("ended");
+    expect(transitionSessionStatus("ended", "start")).toBeNull();
+  });
+
+  it("rejects ending a session that has not started", () => {
+    expect(transitionSessionStatus("scheduled", "end")).toBeNull();
   });
 });
