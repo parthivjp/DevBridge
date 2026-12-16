@@ -4,8 +4,8 @@ export const roleSchema = z.enum(["mentor", "student"]);
 export const sessionStatusSchema = z.enum(["scheduled", "active", "ended"]);
 export const languageSchema = z.enum(["javascript", "typescript", "python", "java", "cpp", "html", "css", "json"]);
 export const uuidSchema = z.string().uuid();
-export const displayNameSchema = z.string().trim().min(1).max(80).regex(/^[^\\x00-\\x1F\\x7F]*$/);
-export const titleSchema = z.string().trim().min(3).max(120).regex(/^[^\\x00-\\x1F\\x7F]*$/);
+export const displayNameSchema = z.string().trim().min(1).max(80).regex(/^[^\x00-\x1F\x7F]*$/);
+export const titleSchema = z.string().trim().min(3).max(120).regex(/^[^\x00-\x1F\x7F]*$/);
 
 export const signupSchema = z.object({
   email: z.string().email().max(254),
