@@ -61,25 +61,32 @@ export class SessionRepository {
     return data as SessionRecord | null;
   }
 
-  async join(sessionId: string, studentId: string): Promise<SessionRecord> {
+  async join(sessionId: string, studentId: string): Promise<SessionRecord | null> {
     const { data, error } = await this.admin
       .from("sessions")
       .update({ student_id: studentId })
       .eq("id", sessionId)
+      .eq("status", "scheduled")
+      .is("student_id", null)
       .select("*")
-      .single();
+      .maybeSingle();
     if (error) throw error;
-    return data as SessionRecord;
+    return data as SessionRecord | null;
   }
 
-  async transition(sessionId: string, fields: Partial<SessionRecord>): Promise<SessionRecord> {
+  async transition(
+    sessionId: string,
+    expectedStatus: SessionStatus,
+    fields: Partial<SessionRecord>
+  ): Promise<SessionRecord | null> {
     const { data, error } = await this.admin
       .from("sessions")
       .update(fields)
       .eq("id", sessionId)
+      .eq("status", expectedStatus)
       .select("*")
-      .single();
+      .maybeSingle();
     if (error) throw error;
-    return data as SessionRecord;
+    return data as SessionRecord | null;
   }
 }
