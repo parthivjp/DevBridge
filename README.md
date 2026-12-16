@@ -33,6 +33,7 @@ supabase db push
 | `SUPABASE_JWT_SECRET` | `apps/server/.env` | Optional legacy JWT verification secret |
 | `NEXT_PUBLIC_SUPABASE_URL` | `apps/web/.env.local` | Browser Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `apps/web/.env.local` | Browser public Supabase API key |
+| `NEXT_PUBLIC_SERVER_URL` | `apps/web/.env.local` | Local Express/Socket.io server URL |
 | `WEB_ORIGIN` | `apps/server/.env` | Allowed web app origin |
 | `PORT` | `apps/server/.env` | Express and Socket.io port |
 

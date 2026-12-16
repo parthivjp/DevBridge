@@ -13,6 +13,7 @@
     "@devbridge/shared": "1.0.0",
     "@supabase/supabase-js": "^2.87.1",
     "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
     "express": "^5.2.1",
     "express-rate-limit": "^8.2.1",
     "helmet": "^8.1.0",

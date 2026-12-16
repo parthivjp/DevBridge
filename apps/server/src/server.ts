@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { createServer } from "node:http";
 import { Server as SocketServer } from "socket.io";
 import { loadEnv } from "./config/env";
