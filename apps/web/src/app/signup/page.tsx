@@ -12,23 +12,33 @@ export default function SignupPage() {
   const [displayName, setDisplayName] = useState("");
   const [role, setRole] = useState<"mentor" | "student">("student");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setNotice("");
     const parsed = signupSchema.safeParse({ email, password, role, displayName });
     if (!parsed.success) {
       setError("Use a valid name, email, and a strong password with uppercase, lowercase, and a number.");
       return;
     }
     const supabase = createSupabaseBrowserClient();
-    const { error: signUpError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { role, display_name: displayName } }
+    const { data, error: signUpError } = await supabase.auth.signUp({
+      email: parsed.data.email,
+      password: parsed.data.password,
+      options: { data: { role: parsed.data.role, display_name: parsed.data.displayName } }
     });
     if (signUpError) {
-      setError("Unable to create account.");
+      setError("Unable to create account. Check that the email is valid and not already registered.");
+      return;
+    }
+    if (!data.user) {
+      setError("Supabase did not return an account. Check the Supabase Auth logs.");
+      return;
+    }
+    if (!data.session) {
+      setNotice("Account created. Confirm your email using the link in your inbox, then log in.");
       return;
     }
     router.push("/dashboard");
@@ -38,6 +48,7 @@ export default function SignupPage() {
     <main className="mx-auto max-w-md px-6 py-16">
       <h1 className="text-3xl font-bold">Create account</h1>
       {error && <p role="alert" className="mt-4 text-sm text-red-400">{error}</p>}
+      {notice && <p role="status" className="mt-4 text-sm text-green-400">{notice}</p>}
       <form onSubmit={submit} className="mt-6 space-y-4">
         <label className="block text-sm">Display name
           <input className="mt-2 w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2" value={displayName} onChange={(event) => setDisplayName(event.target.value)} />

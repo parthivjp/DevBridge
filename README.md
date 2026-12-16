@@ -17,7 +17,7 @@ cp .env.example apps/web/.env.local
 npm run dev
 ```
 
-Run migrations through the Supabase SQL editor or the Supabase CLI:
+Run migrations through the Supabase SQL editor or the Supabase CLI, in filename order:
 
 ```bash
 supabase db push
@@ -82,4 +82,4 @@ npx playwright install chromium
 npm audit
 ```
 
-If Supabase CLI is unavailable, run `supabase/migrations/202612140001_initial_schema.sql` in the Supabase SQL editor.
+If Supabase CLI is unavailable, run both SQL files under `supabase/migrations/` in filename order in the Supabase SQL editor. The second migration removes browser permission to update profile roles; server-side service-role operations continue to work.

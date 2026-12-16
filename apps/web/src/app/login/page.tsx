@@ -19,9 +19,13 @@ export default function LoginPage() {
       return;
     }
     const supabase = createSupabaseBrowserClient();
-    const { error: signInError } = await supabase.auth.signInWithPassword(parsed.data);
+    const { data, error: signInError } = await supabase.auth.signInWithPassword(parsed.data);
     if (signInError) {
-      setError("Invalid email or password.");
+      setError("Login failed. Check your email and password. If email confirmation is enabled, confirm your email before logging in.");
+      return;
+    }
+    if (!data.session) {
+      setError("Login did not create a session. Confirm your email first if email confirmation is enabled.");
       return;
     }
     router.push("/dashboard");
