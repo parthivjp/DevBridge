@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { rateLimit } from "express-rate-limit";
 import { createClient } from "@supabase/supabase-js";
 import { signupSchema, loginSchema } from "@devbridge/shared";
 import type { ServerEnv } from "../../config/env";
@@ -15,8 +16,15 @@ export function createAuthRouter(env: ServerEnv) {
     auth: { persistSession: false, autoRefreshToken: false }
   });
   const auth = requireAuth(env);
+  const authRateLimit = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 10,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { error: { code: "RATE_LIMITED", message: "Too many authentication attempts. Try again later." } }
+  });
 
-  router.post("/signup", validateBody(signupSchema), async (request, response) => {
+  router.post("/signup", authRateLimit, validateBody(signupSchema), async (request, response) => {
     const { email, password, role, displayName } = request.body as {
       email: string;
       password: string;
@@ -35,7 +43,7 @@ export function createAuthRouter(env: ServerEnv) {
     return response.status(201).json({ userId: data.user.id });
   });
 
-  router.post("/login", validateBody(loginSchema), async (request, response) => {
+  router.post("/login", authRateLimit, validateBody(loginSchema), async (request, response) => {
     const { email, password } = request.body as { email: string; password: string };
     const { data, error } = await publicClient.auth.signInWithPassword({ email, password });
     if (error || !data.session) {

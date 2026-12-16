@@ -12,16 +12,18 @@ Prerequisites: Node.js 20 or newer, npm, Git, Chromium for Playwright, and a Sup
 
 ```bash
 npm install
-cp .env.example apps/server/.env
-cp .env.example apps/web/.env.local
 npm run dev
 ```
 
-Run migrations through the Supabase SQL editor or the Supabase CLI, in filename order:
+Create `apps/server/.env` and `apps/web/.env.local` with the variables listed below. Keep the Supabase service-role key only in the server file.
+
+Run all three migrations through the Supabase SQL editor or the Supabase CLI, in filename order:
 
 ```bash
 supabase db push
 ```
+
+The latest snapshot migration keeps only the newest existing code snapshot per session before adding a one-snapshot-per-session index.
 
 ## Environment variables
 
@@ -36,6 +38,8 @@ supabase db push
 | `NEXT_PUBLIC_SERVER_URL` | `apps/web/.env.local` | Local Express/Socket.io server URL |
 | `WEB_ORIGIN` | `apps/server/.env` | Allowed web app origin |
 | `PORT` | `apps/server/.env` | Express and Socket.io port |
+
+Add each server variable on its own line in `apps/server/.env`, and each `NEXT_PUBLIC_` variable in `apps/web/.env.local`. For example, use `SUPABASE_URL=<your Supabase project URL>`; do not commit real values.
 
 The service role key must never be exposed to Next.js or committed. No real values belong in `.env.example`.
 
@@ -55,6 +59,7 @@ See [ER diagram](docs/er-diagram.md) and [architecture diagram](docs/architectur
 | Event | Direction | Purpose |
 |---|---|---|
 | `session:join` | client to server | Join and authorize a private session room |
+| `session:joined` | server to client | Confirm room join and editor synchronization |
 | `session:leave` | client to server | Leave the private session room |
 | `editor:sync-request` | client to server | Request current editor state |
 | `editor:sync-state` | server to client | Return current code/language/version |
@@ -82,4 +87,4 @@ npx playwright install chromium
 npm audit
 ```
 
-If Supabase CLI is unavailable, run both SQL files under `supabase/migrations/` in filename order in the Supabase SQL editor. The second migration removes browser permission to update profile roles; server-side service-role operations continue to work.
+If Supabase CLI is unavailable, run every SQL file under `supabase/migrations/` in filename order in the Supabase SQL editor. The second migration removes browser permission to update profile roles; server-side service-role operations continue to work. The third migration removes older duplicate code snapshots and retains only each session's newest snapshot.

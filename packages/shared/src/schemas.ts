@@ -30,6 +30,12 @@ export const joinSessionParamsSchema = z.object({ id: uuidSchema }).strict();
 export const joinSessionQuerySchema = z.object({ invite: z.string().min(43).max(43).regex(/^[A-Za-z0-9_-]+$/) }).strict();
 
 export const joinSocketSchema = z.object({ sessionId: uuidSchema }).strict();
+export const peerReadySchema = z.object({ sessionId: uuidSchema }).strict();
+export const mediaStateSchema = z.object({
+  sessionId: uuidSchema,
+  microphone: z.boolean(),
+  camera: z.boolean()
+}).strict();
 
 export const chatMessageSchema = z.object({
   sessionId: uuidSchema,
@@ -44,16 +50,29 @@ export const editorUpdateSchema = z.object({
   senderId: uuidSchema
 }).strict();
 
-export const signalingMessageSchema = z.object({
-  sessionId: uuidSchema,
-  type: z.enum(["offer", "answer", "ice"]),
-  sdp: z.string().max(64 * 1024).optional(),
-  candidate: z.object({
+const iceCandidateSchema = z.object({
     candidate: z.string().max(2048),
     sdpMid: z.string().max(128).nullable(),
     sdpMLineIndex: z.number().int().nonnegative().max(16).nullable()
-  }).optional()
 }).strict();
+
+export const signalingMessageSchema = z.discriminatedUnion("type", [
+  z.object({
+    sessionId: uuidSchema,
+    type: z.literal("offer"),
+    sdp: z.string().min(1).max(64 * 1024)
+  }).strict(),
+  z.object({
+    sessionId: uuidSchema,
+    type: z.literal("answer"),
+    sdp: z.string().min(1).max(64 * 1024)
+  }).strict(),
+  z.object({
+    sessionId: uuidSchema,
+    type: z.literal("ice"),
+    candidate: iceCandidateSchema
+  }).strict()
+]);
 
 export type Role = z.infer<typeof roleSchema>;
 export type SessionStatus = z.infer<typeof sessionStatusSchema>;

@@ -7,6 +7,14 @@ import { requireAuth } from "../../middleware/auth";
 import { validateBody } from "../../middleware/validate";
 import { AuthRepository } from "../auth/repository";
 import { MessageRepository } from "../messages/repository";
+import { SnapshotRepository } from "../snapshots/repository";
+import { flushEditorSnapshot } from "../snapshots/runtime";
+import {
+  publishSessionEnded,
+  publishSessionStarted,
+  publishSystemMessage
+} from "./events";
+import { clearLiveEditorState } from "../snapshots/runtime";
 import { SessionRepository, type SessionRecord } from "./repository";
 import { transitionSessionStatus } from "./state";
 
@@ -35,6 +43,7 @@ export function createSessionRouter(env: ServerEnv) {
   const sessions = new SessionRepository(admin);
   const profiles = new AuthRepository(admin);
   const messages = new MessageRepository(admin);
+  const snapshots = new SnapshotRepository(admin);
   const auth = requireAuth(env);
   router.use(auth);
 
@@ -98,7 +107,8 @@ export function createSessionRouter(env: ServerEnv) {
       }
     }
     if (session.student_id !== request.authUser!.id) {
-      await messages.add({ sessionId: session.id, senderId: null, type: "system", content: "A student joined the session" });
+      const message = await messages.add({ sessionId: session.id, senderId: null, type: "system", content: "A student joined the session" });
+      publishSystemMessage({ sessionId: session.id, message });
     }
     return response.json({ session: publicSession(joined) });
   });
@@ -110,7 +120,7 @@ export function createSessionRouter(env: ServerEnv) {
     if (!session) return response.status(404).json({ error: { code: "NOT_FOUND", message: "Session not found" } });
     if (session.mentor_id !== request.authUser!.id) return response.status(403).json({ error: { code: "FORBIDDEN", message: "Only the session mentor can start it" } });
     if (session.status === "ended") return response.status(409).json({ error: { code: "SESSION_ENDED", message: "This session has ended" } });
-    if (session.status === "active") return response.json({ session });
+    if (session.status === "active") return response.json({ session: publicSession(session) });
     if (!session.student_id) return response.status(409).json({ error: { code: "STUDENT_REQUIRED", message: "A student must join before starting" } });
     if (new Date(session.expires_at).getTime() <= Date.now()) {
       return response.status(410).json({ error: { code: "SESSION_EXPIRED", message: "This session has expired" } });
@@ -124,7 +134,9 @@ export function createSessionRouter(env: ServerEnv) {
       if (current?.status === "active") return response.json({ session: publicSession(current) });
       return response.status(409).json({ error: { code: "INVALID_TRANSITION", message: "This session changed before it could start" } });
     }
-    await messages.add({ sessionId: session.id, senderId: null, type: "system", content: "Session started" });
+    const message = await messages.add({ sessionId: session.id, senderId: null, type: "system", content: "Session started" });
+    publishSystemMessage({ sessionId: session.id, message });
+    publishSessionStarted({ sessionId: session.id });
     return response.json({ session: publicSession(started) });
   });
 
@@ -138,13 +150,17 @@ export function createSessionRouter(env: ServerEnv) {
     if (!transitionSessionStatus(session.status, "end")) {
       return response.status(409).json({ error: { code: "INVALID_TRANSITION", message: "Start the session before ending it" } });
     }
+    await flushEditorSnapshot(session.id, snapshots);
     const ended = await sessions.transition(session.id, "active", { status: "ended", ended_at: new Date().toISOString() });
     if (!ended) {
       const current = await sessions.findById(session.id);
       if (current?.status === "ended") return response.json({ session: publicSession(current) });
       return response.status(409).json({ error: { code: "INVALID_TRANSITION", message: "This session changed before it could end" } });
     }
-    await messages.add({ sessionId: session.id, senderId: null, type: "system", content: "Session ended" });
+    const message = await messages.add({ sessionId: session.id, senderId: null, type: "system", content: "Session ended" });
+    publishSystemMessage({ sessionId: session.id, message });
+    publishSessionEnded({ sessionId: session.id });
+    clearLiveEditorState(session.id);
     return response.json({ session: publicSession(ended) });
   });
 

@@ -33,12 +33,13 @@ export class SnapshotRepository {
   }): Promise<void> {
     const { error } = await this.admin
       .from("code_snapshots")
-      .insert({
+      .upsert({
         session_id: input.sessionId,
         language: input.language,
         content: input.content,
-        updated_by: input.updatedBy
-      });
+        updated_by: input.updatedBy,
+        created_at: new Date().toISOString()
+      }, { onConflict: "session_id" });
     if (error) throw error;
   }
 }

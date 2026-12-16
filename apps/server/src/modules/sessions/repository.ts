@@ -51,6 +51,16 @@ export class SessionRepository {
     return (data ?? []) as SessionRecord[];
   }
 
+  async listExpiredActive(now: string): Promise<SessionRecord[]> {
+    const { data, error } = await this.admin
+      .from("sessions")
+      .select("*")
+      .eq("status", "active")
+      .lte("expires_at", now);
+    if (error) throw error;
+    return (data ?? []) as SessionRecord[];
+  }
+
   async findById(sessionId: string): Promise<SessionRecord | null> {
     const { data, error } = await this.admin
       .from("sessions")

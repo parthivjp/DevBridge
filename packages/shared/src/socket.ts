@@ -3,7 +3,10 @@ import { chatMessageSchema, editorUpdateSchema, signalingMessageSchema } from ".
 
 export const socketEvents = {
   joinSession: "session:join",
+  sessionJoined: "session:joined",
   leaveSession: "session:leave",
+  sessionStarted: "session:started",
+  sessionEnded: "session:ended",
   syncRequest: "editor:sync-request",
   syncState: "editor:sync-state",
   editorUpdate: "editor:update",
@@ -11,6 +14,7 @@ export const socketEvents = {
   chatHistory: "chat:history",
   systemMessage: "chat:system",
   signaling: "webrtc:signal",
+  peerReady: "webrtc:peer-ready",
   mediaState: "webrtc:media-state",
   peerStatus: "webrtc:peer-status",
   error: "socket:error"
