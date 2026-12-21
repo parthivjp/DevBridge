@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { loginSchema } from "@devbridge/shared";
 import { AuthShell } from "../../components/auth/AuthShell";
+import { PasswordField } from "../../components/auth/PasswordField";
 import { createSupabaseBrowserClient } from "../../lib/supabase/client";
 import { safeReturnPath } from "../../lib/navigation";
 
@@ -68,18 +69,14 @@ export default function LoginPage() {
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
-        <label className="field-label">
-          Password
-          <input
-            type="password"
-            autoComplete="current-password"
-            required
-            className="input-field mt-2"
-            placeholder="Enter your password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </label>
+        <PasswordField
+          id="login-password"
+          label="Password"
+          autoComplete="current-password"
+          placeholder="Enter your password"
+          value={password}
+          onChange={setPassword}
+        />
         <button type="submit" disabled={submitting} className="button-primary mt-2 w-full">
           {submitting ? "Signing you in..." : "Sign in"}
           {!submitting && <span aria-hidden="true">→</span>}

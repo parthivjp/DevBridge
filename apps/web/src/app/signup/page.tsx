@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "../../lib/supabase/client";
 import { signupSchema } from "@devbridge/shared";
 import { AuthShell } from "../../components/auth/AuthShell";
+import { PasswordField } from "../../components/auth/PasswordField";
 import { safeReturnPath } from "../../lib/navigation";
 
 export default function SignupPage() {
@@ -102,18 +103,14 @@ export default function SignupPage() {
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
-        <label className="field-label">
-          Password
-          <input
-            type="password"
-            autoComplete="new-password"
-            required
-            className="input-field mt-2"
-            placeholder="Create a strong password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </label>
+        <PasswordField
+          id="signup-password"
+          label="Password"
+          autoComplete="new-password"
+          placeholder="Create a strong password"
+          value={password}
+          onChange={setPassword}
+        />
         <p className="-mt-2 text-xs text-slate-500">Use uppercase and lowercase letters, plus at least one number.</p>
 
         <fieldset className="pt-1">
