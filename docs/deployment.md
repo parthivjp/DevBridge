@@ -24,8 +24,8 @@ Render supplies `PORT`; the server reads it automatically. The health check does
 ## 3. Deploy the web app to Vercel
 
 1. Import the same repository as a separate Vercel project.
-2. Set **Root Directory** to `apps/web`. Keep the npm workspace lockfile and `packages/shared` available to the build.
-3. Use the Next.js framework preset. Set the build command to:
+2. Set **Root Directory** to `apps/web` and enable **Include files outside the Root Directory** so the root workspace manifest, lockfile, and `packages/shared` are available.
+3. Use the Next.js framework preset. Set the install command to `cd ../.. && npm ci`, then set the build command to:
 
    ```sh
    cd ../.. && npm run build -w packages/shared && npm run build -w apps/web
