@@ -7,6 +7,7 @@ import { createSupabaseBrowserClient } from "../../lib/supabase/client";
 import { signupSchema } from "@devbridge/shared";
 import { AuthShell } from "../../components/auth/AuthShell";
 import { PasswordField } from "../../components/auth/PasswordField";
+import { getAuthCallbackUrl } from "../../lib/authRedirect";
 import { safeReturnPath } from "../../lib/navigation";
 
 export default function SignupPage() {
@@ -21,10 +22,36 @@ export default function SignupPage() {
   const [submitting, setSubmitting] = useState(false);
   const [confirmationPending, setConfirmationPending] = useState(false);
   const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   useEffect(() => {
     setReturnTo(safeReturnPath(new URLSearchParams(window.location.search).get("next"), window.location.origin));
   }, []);
+
+  useEffect(() => {
+    if (resendCooldown === 0) return;
+    const timer = window.setTimeout(() => setResendCooldown((seconds) => seconds - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
+
+  function reportAuthError(action: "signup" | "resend", authError: { code?: string; message: string; status?: number }) {
+    console.error(`[auth:${action}] Supabase Auth request failed`, {
+      code: authError.code ?? "unknown",
+      status: authError.status ?? null,
+      message: authError.message
+    });
+  }
+
+  function isRateLimited(authError: { code?: string; message: string; status?: number }) {
+    return authError.status === 429
+      || `${authError.code ?? ""} ${authError.message}`.toLowerCase().replace(/[_-]/g, " ").includes("rate limit");
+  }
+
+  function isEmailDeliveryFailure(authError: { code?: string; message: string }) {
+    const details = `${authError.code ?? ""} ${authError.message}`.toLowerCase();
+    return ["smtp", "sending confirmation email", "error sending email", "email provider"]
+      .some((part) => details.includes(part));
+  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,78 +68,89 @@ export default function SignupPage() {
     try {
       const supabase = createSupabaseBrowserClient();
       const destination = safeReturnPath(new URLSearchParams(window.location.search).get("next"), window.location.origin);
-      const emailRedirect = new URL("/login", window.location.origin);
-      if (destination) emailRedirect.searchParams.set("next", destination);
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: parsed.data.email,
         password: parsed.data.password,
         options: {
           data: { role: parsed.data.role, display_name: parsed.data.displayName },
-          emailRedirectTo: emailRedirect.toString()
+          emailRedirectTo: getAuthCallbackUrl(destination, window.location.origin)
         }
       });
       if (signUpError) {
-        const details = `${signUpError.code ?? ""} ${signUpError.message}`.toLowerCase();
-        if (signUpError.status === 429 || details.includes("rate limit")) {
+        reportAuthError("signup", signUpError);
+        if (isRateLimited(signUpError)) {
           setError("Too many confirmation emails were requested. Wait a few minutes before trying again.");
-        } else if (details.includes("smtp") || details.includes("email") || details.includes("mail")) {
-          setError("Supabase could not send the confirmation email. Check the project's SMTP settings and email logs, then try resending.");
+        } else if (isEmailDeliveryFailure(signUpError)) {
+          setError("We couldn't send the confirmation email. Please try again later.");
           setConfirmationPending(Boolean(data.user && !data.session));
           if (data.user && !data.session) {
-            setNotice("If the account was created, a confirmation link can be requested again below.");
+            setNotice("If this address is eligible for signup, you can request a confirmation email below.");
           }
         } else {
-          setError("Unable to create account. Check your details and the Supabase Auth logs, then try again.");
+          setError("We couldn't complete signup. Check your details and try again. If the problem continues, contact support.");
         }
         return;
       }
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        setNotice("If this address has a pending signup, you can request a confirmation email. If you already have an account, try signing in.");
+        setConfirmationPending(true);
+        return;
+      }
       if (!data.user) {
-        setError("Supabase did not return an account. Check the Supabase Auth logs.");
+        setError("We couldn't complete signup. Please try again.");
         return;
       }
       if (!data.session) {
-        setNotice("Check your inbox for a confirmation link. After confirming your email, return here and log in.");
+        setNotice("If this address is eligible for signup, a confirmation email will be sent. Check your inbox and spam folder.");
         setConfirmationPending(true);
         return;
       }
       router.push(destination ?? "/dashboard");
-    } catch {
-      setError("Unable to reach the account service. Check your connection and try again.");
+    } catch (signupFailure) {
+      console.error("[auth:signup] Signup request could not be completed", {
+        name: signupFailure instanceof Error ? signupFailure.name : "UnknownError"
+      });
+      setError("We couldn't reach the account service. Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
   }
 
   async function resendConfirmation() {
+    if (resending || resendCooldown > 0) return;
     setError("");
-    setNotice("");
     setResending(true);
+    setResendCooldown(60);
     try {
       const supabase = createSupabaseBrowserClient();
       const destination = safeReturnPath(new URLSearchParams(window.location.search).get("next"), window.location.origin);
-      const emailRedirect = new URL("/login", window.location.origin);
-      if (destination) emailRedirect.searchParams.set("next", destination);
       const { error: resendError } = await supabase.auth.resend({
         type: "signup",
         email,
-        options: { emailRedirectTo: emailRedirect.toString() }
+        options: { emailRedirectTo: getAuthCallbackUrl(destination, window.location.origin) }
       });
       if (resendError) {
-        const details = `${resendError.code ?? ""} ${resendError.message}`.toLowerCase();
-        setError(resendError.status === 429 || details.includes("rate limit")
+        reportAuthError("resend", resendError);
+        setError(isRateLimited(resendError)
           ? "Too many confirmation emails were requested. Wait a few minutes before trying again."
-          : "Unable to resend the confirmation email. Check the Supabase Auth logs and SMTP settings, then try again.");
+          : isEmailDeliveryFailure(resendError)
+            ? "We couldn't send the confirmation email. Please try again later."
+            : "If this address is eligible for a confirmation email, it will be sent. Check your inbox and spam folder.");
         return;
       }
-      setNotice("If this address has a pending signup, a fresh confirmation link is on its way. Check your inbox and spam folder.");
-    } catch {
-      setError("Unable to reach the email service. Check your connection and try again.");
+      setNotice("If this address is eligible for a confirmation email, it will be sent. Check your inbox and spam folder.");
+    } catch (resendFailure) {
+      console.error("[auth:resend] Resend request could not be completed", {
+        name: resendFailure instanceof Error ? resendFailure.name : "UnknownError"
+      });
+      setError("We couldn't reach the email service. Please try again later.");
     } finally {
       setResending(false);
     }
   }
 
   const loginHref = returnTo ? `/login?${new URLSearchParams({ next: returnTo }).toString()}` : "/login";
+  const resetPasswordHref = returnTo ? `/forgot-password?${new URLSearchParams({ next: returnTo }).toString()}` : "/forgot-password";
 
   return (
     <AuthShell title="Create your account" description="Choose your role and create a space to learn, share, and build.">
@@ -120,15 +158,18 @@ export default function SignupPage() {
       {notice && (
         <div role="status" className="mb-5 rounded-xl border border-emerald-300/20 bg-emerald-300/[0.07] px-4 py-3 text-sm text-emerald-100">
           <p>{notice}</p>
-          <p className="mt-2 text-emerald-100/70">After confirming your email, <Link href={loginHref} className="font-semibold underline underline-offset-4">log in to continue</Link>.</p>
+          <p className="mt-2 text-emerald-100/70">
+            After confirming your email, <Link href={loginHref} className="font-semibold underline underline-offset-4">log in</Link>.
+            {" "}If no email arrives, try to <Link href={loginHref} className="font-semibold underline underline-offset-4">sign in</Link> or <Link href={resetPasswordHref} className="font-semibold underline underline-offset-4">reset your password</Link>.
+          </p>
           {confirmationPending && (
             <button
               type="button"
               onClick={resendConfirmation}
-              disabled={resending}
+              disabled={resending || resendCooldown > 0}
               className="mt-4 text-sm font-semibold text-cyan-200 underline underline-offset-4 hover:text-cyan-100 disabled:opacity-60"
             >
-              {resending ? "Sending confirmation email..." : "Resend confirmation email"}
+              {resending ? "Sending confirmation email..." : resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : "Resend confirmation email"}
             </button>
           )}
         </div>

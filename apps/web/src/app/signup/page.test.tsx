@@ -35,7 +35,7 @@ describe("signup role selection", () => {
     expect(signUp).toHaveBeenCalledWith(expect.objectContaining({
       options: expect.objectContaining({
         data: { role: "mentor", display_name: "Demo Mentor" },
-        emailRedirectTo: expect.stringContaining("/login")
+        emailRedirectTo: expect.stringContaining("/auth/callback")
       })
     }));
   });
@@ -52,17 +52,19 @@ describe("signup role selection", () => {
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "StudentPass123!" } });
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 
-    expect(await screen.findByText(/Check your inbox for a confirmation link/)).toBeTruthy();
+    expect(await screen.findByText(/If this address is eligible for signup/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Resend confirmation email" }));
 
     await waitFor(() => expect(resend).toHaveBeenCalledWith(expect.objectContaining({
       type: "signup",
       email: "student@example.com",
-      options: { emailRedirectTo: expect.stringContaining("/login") }
+      options: { emailRedirectTo: expect.stringContaining("/auth/callback") }
     })));
+    expect(screen.getByRole("button", { name: /Resend available in 60s/ })).toHaveProperty("disabled", true);
   });
 
   it("explains confirmation delivery errors and keeps a resend option available", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     signUp.mockResolvedValue({
       data: { user: { id: "00000000-0000-4000-8000-000000000003" }, session: null },
       error: { code: "unexpected_failure", message: "Error sending confirmation email", status: 500 }
@@ -74,7 +76,29 @@ describe("signup role selection", () => {
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "StudentPass123!" } });
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 
-    expect((await screen.findByRole("alert")).textContent).toContain("SMTP settings and email logs");
+    expect((await screen.findByRole("alert")).textContent).toContain("couldn't send the confirmation email");
+    expect(screen.getByRole("button", { name: "Resend confirmation email" })).toBeTruthy();
+    expect(consoleError).toHaveBeenCalledWith("[auth:signup] Supabase Auth request failed", expect.objectContaining({
+      code: "unexpected_failure",
+      status: 500,
+      message: "Error sending confirmation email"
+    }));
+    consoleError.mockRestore();
+  });
+
+  it("does not claim signup succeeded when Supabase returns an empty identity list", async () => {
+    signUp.mockResolvedValue({
+      data: { user: { id: "00000000-0000-4000-8000-000000000004", identities: [] }, session: null },
+      error: null
+    });
+
+    render(<SignupPage />);
+    fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "Demo Student" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "student@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "StudentPass123!" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect((await screen.findByRole("status")).textContent).toContain("If this address has a pending signup");
     expect(screen.getByRole("button", { name: "Resend confirmation email" })).toBeTruthy();
   });
 });

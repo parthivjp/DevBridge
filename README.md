@@ -36,6 +36,7 @@ DevBridge brings a mentor and a student into one focused workspace: share an inv
 ## Highlights
 
 - **Separate mentor and student experiences** - the selected account role is stored in the profile and controls the dashboard and permitted actions.
+- **Account recovery** - confirmation links are exchanged through a server callback; users can request and complete password resets.
 - **Invitation-based sessions** - mentors create sessions and issue a private link for one student to claim the open seat.
 - **Collaborative code editor** - Monaco Editor with language selection, adjustable font size, minimap and word-wrap controls, copy, and formatting where supported.
 - **Live synchronization** - editor changes are versioned; a client with stale state can request a resync.
@@ -143,9 +144,11 @@ PORT=4000
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLIC_KEY
 NEXT_PUBLIC_SERVER_URL=http://localhost:4000
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
 `WEB_ORIGIN` must be the exact browser origin, without a trailing slash. `NEXT_PUBLIC_SERVER_URL` is the API origin, also without a trailing slash or `/api` suffix. The `NEXT_PUBLIC_SUPABASE_ANON_KEY` is a browser key; Supabase row-level security remains important for protecting data.
+Set `NEXT_PUBLIC_SITE_URL` to the canonical app origin in Vercel (for example, `https://dev-bridge-six.vercel.app`) so confirmation emails always return to the production callback. Local development can use `http://localhost:3000`.
 
 ## Database setup
 

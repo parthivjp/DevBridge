@@ -9,7 +9,7 @@ Use the existing Supabase project and apply all pending migrations in `supabase/
 In Supabase Dashboard:
 
 1. Under **Authentication → Providers → Email**, enable email signup and confirmation.
-2. Under **Authentication → URL Configuration**, set the Site URL to the production Vercel origin. Add `https://<your-app>.vercel.app/login**` and `http://localhost:3000/login**` to the redirect URL allow list. Confirmation redirects return to `/login`, preserving a valid invite destination in its query string.
+2. Under **Authentication → URL Configuration**, set the Site URL to the production Vercel origin. Add `https://<your-app>.vercel.app/auth/callback**` and `http://localhost:3000/auth/callback**` to the redirect URL allow list. Signup confirmation and password recovery return through `/auth/callback`, which exchanges the one-time code and preserves the requested destination.
 3. Under **Authentication → SMTP Settings**, configure a production SMTP provider (host, port, username, password, sender address, and sender name). Supabase's default mail service is intended for limited testing and may only deliver to project-authorized addresses; it is not a production delivery guarantee. Authenticate the sender domain with the provider's SPF/DKIM records.
 4. Under **Authentication → Email Templates → Confirm signup**, set the subject to `Confirm your DevBridge account` and paste the HTML from [`supabase/templates/confirmation.html`](../supabase/templates/confirmation.html) into the message editor. Keep the `{{ .ConfirmationURL }}` variable intact.
 
@@ -51,6 +51,7 @@ Render supplies `PORT`; the server reads it automatically. The health check does
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `NEXT_PUBLIC_SERVER_URL` (Render service URL, no trailing slash)
+   - `NEXT_PUBLIC_SITE_URL` (`https://<your-app>.vercel.app`, canonical production origin)
 5. Deploy and copy the production origin. Update Render's `WEB_ORIGIN` to this exact origin and redeploy the API.
 
 The API currently permits one exact web origin. Vercel preview URLs therefore cannot use the production API unless you intentionally configure a separate preview API/origin.
