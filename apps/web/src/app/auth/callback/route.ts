@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "../../../lib/supabase/server";
 import { safeReturnPath } from "../../../lib/navigation";
@@ -21,6 +22,15 @@ function isExpiredLink(code: string | null, description: string | null) {
   const details = `${code ?? ""} ${description ?? ""}`.toLowerCase();
   return ["otp_expired", "expired", "already been used", "already used", "invalid", "one-time token not found", "token not found"]
     .some((part) => details.includes(part));
+}
+
+async function clearAuthSessionCookies() {
+  const cookieStore = await cookies();
+  for (const { name } of cookieStore.getAll()) {
+    if (/^sb-.+-auth-token(?:\.\d+)?$/.test(name)) {
+      cookieStore.set(name, "", { path: "/", maxAge: 0 });
+    }
+  }
 }
 
 export async function GET(request: NextRequest) {
@@ -60,7 +70,27 @@ export async function GET(request: NextRequest) {
     }
 
     const next = safeReturnPath(searchParams.get("next"), request.nextUrl.origin);
-    return NextResponse.redirect(new URL(next ?? "/dashboard", request.nextUrl.origin));
+    if (next && new URL(next, request.nextUrl.origin).pathname === "/reset-password") {
+      return NextResponse.redirect(new URL(next, request.nextUrl.origin));
+    }
+
+    try {
+      const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+      if (signOutError) {
+        console.error("[auth:confirmation] Local session cleanup failed", {
+          code: signOutError.code ?? "unknown",
+          status: signOutError.status ?? null,
+          message: signOutError.message
+        });
+      }
+    } catch (cleanupFailure) {
+      console.error("[auth:confirmation] Local session cleanup failed", {
+        name: cleanupFailure instanceof Error ? cleanupFailure.name : "UnknownError"
+      });
+    }
+    await clearAuthSessionCookies();
+
+    return NextResponse.redirect(new URL("/login?confirmed=1", request.nextUrl.origin));
   } catch (callbackFailure) {
     console.error("[auth:confirmation] Confirmation callback could not be completed", {
       name: callbackFailure instanceof Error ? callbackFailure.name : "UnknownError"

@@ -16,6 +16,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [confirmationExpired, setConfirmationExpired] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -23,11 +24,14 @@ export default function LoginPage() {
     setReturnTo(safeReturnPath(searchParams.get("next"), window.location.origin));
     const confirmation = searchParams.get("confirmation");
     if (confirmation === "expired") {
+      setConfirmationExpired(true);
       setError("That email link has expired or was already used. Request a fresh confirmation or password-reset link, or try signing in.");
     } else if (confirmation === "failed") {
       setError("We couldn't verify that email link. Request a fresh link or try signing in.");
     }
-    if (searchParams.get("password_reset") === "success") {
+    if (searchParams.get("confirmed") === "1") {
+      setNotice("Email confirmed. Please log in to continue.");
+    } else if (searchParams.get("password_reset") === "success") {
       setNotice("Your password was updated. Sign in with your new password.");
     }
   }, []);
@@ -69,6 +73,12 @@ export default function LoginPage() {
     <AuthShell title="Welcome back" description="Sign in to pick up where your next great idea begins.">
       {error && <p role="alert" className="mb-5 rounded-xl border border-rose-400/20 bg-rose-400/[0.07] px-4 py-3 text-sm text-rose-200">{error}</p>}
       {notice && <p role="status" className="mb-5 rounded-xl border border-emerald-300/20 bg-emerald-300/[0.07] px-4 py-3 text-sm text-emerald-100">{notice}</p>}
+      {confirmationExpired && (
+        <p className="mb-5 text-sm text-slate-300">
+          Need another link?{" "}
+          <Link href={signupHref} className="font-semibold text-cyan-200 underline underline-offset-4">Request a new confirmation email</Link>
+        </p>
+      )}
       <form onSubmit={submit} className="space-y-5">
         <label className="field-label">
           Email address
