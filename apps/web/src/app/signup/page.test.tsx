@@ -31,7 +31,10 @@ describe("signup role selection", () => {
 
     await waitFor(() => expect(signUp).toHaveBeenCalled());
     expect(signUp).toHaveBeenCalledWith(expect.objectContaining({
-      options: { data: { role: "mentor", display_name: "Demo Mentor" } }
+      options: expect.objectContaining({
+        data: { role: "mentor", display_name: "Demo Mentor" },
+        emailRedirectTo: expect.stringContaining("/login")
+      })
     }));
   });
 });

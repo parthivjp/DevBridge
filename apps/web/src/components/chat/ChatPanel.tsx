@@ -84,32 +84,48 @@ export function ChatPanel({ socket, sessionId, userId }: { socket: Socket | null
   }
 
   return (
-    <section className="flex h-96 flex-col rounded-lg border border-zinc-800">
-      <h2 className="border-b border-zinc-800 px-4 py-3 font-semibold">Chat</h2>
-      <div className="flex-1 space-y-2 overflow-y-auto p-4">
+    <section className="glass-panel flex min-h-[400px] max-h-[620px] flex-col overflow-hidden rounded-3xl">
+      <header className="flex items-center justify-between border-b border-white/[0.07] px-4 py-4 sm:px-5">
+        <div>
+          <p className="eyebrow !text-[10px]">Session chat</p>
+          <h2 className="mt-1 font-semibold">Conversation</h2>
+        </div>
+        <span className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[10px] ${connected ? "border-emerald-300/15 bg-emerald-300/[0.05] text-emerald-200" : "border-amber-300/15 bg-amber-300/[0.05] text-amber-200"}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-emerald-300" : "animate-pulse bg-amber-300"}`} />
+          {connected ? "Live" : "Reconnecting"}
+        </span>
+      </header>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
+        {messages.length === 0 && <p className="py-5 text-center text-xs text-slate-600">Say hello and start the conversation.</p>}
         {messages.map((message) => (
-          <p key={message.id} className={message.type === "system" ? "text-sm italic text-zinc-500" : "rounded bg-zinc-800 px-3 py-2"}>
-            {message.type === "user" && <span className="mr-2 text-xs text-cyan-300">{message.sender_id === userId ? "You" : "Participant"}</span>}
-            {message.content}
-          </p>
+          message.type === "system" ? (
+            <p key={message.id} className="py-1 text-center text-[11px] italic text-slate-600">{message.content}</p>
+          ) : (
+            <div key={message.id} className={`flex ${message.sender_id === userId ? "justify-end" : "justify-start"}`}>
+              <div className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-5 ${message.sender_id === userId ? "rounded-br-md border border-cyan-300/10 bg-cyan-300/[0.09] text-cyan-50" : "rounded-bl-md border border-white/[0.06] bg-slate-800/65 text-slate-200"}`}>
+                <p className={`mb-1 text-[10px] font-semibold ${message.sender_id === userId ? "text-cyan-200/70" : "text-slate-500"}`}>{message.sender_id === userId ? "You" : "Participant"}</p>
+                <p className="break-words">{message.content}</p>
+              </div>
+            </div>
+          )
         ))}
       </div>
-      <div className="border-t border-zinc-800 p-3">
-        {!connected && <p className="mb-2 text-xs text-amber-400">Reconnecting to session chat...</p>}
-        {error && <p role="alert" className="mb-2 text-xs text-red-400">{error}</p>}
+      <div className="border-t border-white/[0.07] bg-slate-950/25 p-3 sm:p-4">
+        {!connected && <p className="mb-2 text-xs text-amber-300">Reconnecting to session chat...</p>}
+        {error && <p role="alert" className="mb-2 text-xs text-rose-300">{error}</p>}
         <div className="flex gap-2">
           <input
             aria-label="Chat message"
-            className="min-w-0 flex-1 rounded border border-zinc-700 bg-zinc-950 px-3 py-2"
+            className="input-field min-w-0 flex-1 !py-2.5 text-sm"
             value={content}
             maxLength={2001}
             disabled={!connected || sending}
             onChange={(event) => setContent(event.target.value)}
             onKeyDown={(event) => { if (event.key === "Enter") send(); }}
           />
-          <button disabled={!connected || sending || !content.trim() || content.length > 2000} onClick={send} className="rounded bg-cyan-400 px-4 font-semibold text-zinc-950 disabled:opacity-40">{sending ? "Sending..." : "Send"}</button>
+          <button disabled={!connected || sending || !content.trim() || content.length > 2000} onClick={send} className="button-primary !rounded-xl !px-4 !py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-40">{sending ? "Sending..." : "Send"}</button>
         </div>
-        <p className="mt-1 text-right text-xs text-zinc-500">{content.length}/2000</p>
+        <p className="mt-1.5 text-right text-[10px] text-slate-600">{content.length}/2000</p>
       </div>
     </section>
   );

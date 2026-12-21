@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: devbridge-api
+    runtime: node
+    buildCommand: npm ci && npm run build -w packages/shared && npm run build -w apps/server
+    startCommand: npm run start -w apps/server
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false

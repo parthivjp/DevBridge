@@ -1,6 +1,6 @@
 # DevBridge
 
-DevBridge is a local-development 1-on-1 mentorship platform for mentor/student live coding sessions. It combines Next.js, Express, Socket.io, WebRTC, Supabase Auth/PostgreSQL, Monaco Editor, and Tailwind CSS.
+DevBridge is a 1-on-1 mentorship platform for mentor/student live coding sessions. It combines Next.js, Express, Socket.io, WebRTC, Supabase Auth/PostgreSQL, Monaco Editor, and Tailwind CSS.
 
 ## Resume description
 
@@ -23,7 +23,7 @@ Run all three migrations through the Supabase SQL editor or the Supabase CLI, in
 supabase db push
 ```
 
-The latest snapshot migration keeps only the newest existing code snapshot per session before adding a one-snapshot-per-session index.
+The latest snapshot migration keeps only the newest existing code snapshot per session before adding a one-snapshot-per-session index. This index is required by snapshot upserts, including the final code save when a mentor ends a session; apply the migration before using live coding sessions.
 
 ## Environment variables
 
@@ -48,11 +48,22 @@ The service role key must never be exposed to Next.js or committed. No real valu
 - REST routes enforce authenticated identity and resource membership.
 - Socket.io authenticates the handshake and re-checks room membership on every join.
 - Supabase RLS allows participants to read participant-owned rows; application writes occur only through server repositories.
-- Editor state uses last-write-wins with monotonically increasing versions.
+- Mentor dashboards can generate or replace a single-use-slot invite for unassigned sessions; the raw invite token is only returned at generation time and the database stores its hash.
+- Opening an invite while signed out preserves the invitation route through login or signup; a student is assigned only after redeeming the valid link.
+- The shared Monaco editor includes adjustable font size, minimap and line-wrap controls, copy, and built-in formatting where supported.
+- Editor state uses last-write-wins with monotonically increasing versions; stale updates trigger a resync.
 - WebRTC mentor-to-student offer/answer and ICE signaling use public STUN servers.
-- No recording, group calls, screen sharing, code execution, CRDT/OT, Redis, Prisma, or deployment configuration is included.
+- No recording, group calls, screen sharing, code execution, CRDT/OT, Redis, or Prisma is included.
 
-See [ER diagram](docs/er-diagram.md) and [architecture diagram](docs/architecture.md).
+See [ER diagram](docs/er-diagram.md), [architecture diagram](docs/architecture.md), and [deployment guide](docs/deployment.md).
+
+## Session invitation flow
+
+1. A mentor creates a session, then uses **Generate invite link** on its dashboard card. The link can also be regenerated if it was lost; regenerating invalidates previous links and starts a new 24-hour invite window.
+2. Share the link privately with the intended student. The student signs in or creates a student account, then opens the link. A session appears on the student dashboard only after the join succeeds.
+3. The mentor starts the session after the student joins. The platform permits one student per session.
+
+Invite tokens are intentionally not recoverable from the database. Generate a replacement link instead of editing the `student_id` field manually.
 
 ## Socket events
 
@@ -73,7 +84,7 @@ See [ER diagram](docs/er-diagram.md) and [architecture diagram](docs/architectur
 
 ## Security and threat model
 
-The threat model protects account identity, mentor-only session creation, student membership, private session content, and media signaling. Supabase access tokens and server-side role/profile lookup establish identity. Server authorization prevents IDOR and room misuse. Invite links use a 128-bit random token stored only by hash. Helmet, CORS allowlisting, payload limits, Zod validation, and rate limits reduce transport and abuse risks. Logs exclude credentials and message content.
+The threat model protects account identity, mentor-only session creation, student membership, private session content, and media signaling. Supabase access tokens and server-side role/profile lookup establish identity. Server authorization prevents IDOR and room misuse. Invite links use a 256-bit random token stored only by hash. Helmet, CORS allowlisting, payload limits, Zod validation, and rate limits reduce transport and abuse risks. Logs exclude credentials and message content.
 
 ## Commands
 

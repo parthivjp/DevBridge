@@ -77,6 +77,32 @@ export function createSessionRouter(env: ServerEnv) {
     return response.json({ session: publicSession(session) });
   });
 
+  router.post("/:id/invite", async (request, response) => {
+    const parsed = sessionIdParamsSchema.safeParse(request.params);
+    if (!parsed.success) return response.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Invalid session id" } });
+    const session = await sessions.findById(parsed.data.id);
+    if (!session) return response.status(404).json({ error: { code: "NOT_FOUND", message: "Session not found" } });
+    if (session.mentor_id !== request.authUser!.id) {
+      return response.status(403).json({ error: { code: "FORBIDDEN", message: "Only the session mentor can generate an invite" } });
+    }
+    if (session.status !== "scheduled" || session.student_id) {
+      return response.status(409).json({ error: { code: "SESSION_NOT_INVITABLE", message: "Only unassigned scheduled sessions can receive an invite" } });
+    }
+
+    const token = randomBytes(32).toString("base64url");
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const updated = await sessions.replaceInviteToken(
+      session.id,
+      request.authUser!.id,
+      hashInvite(token),
+      expiresAt
+    );
+    if (!updated) {
+      return response.status(409).json({ error: { code: "SESSION_NOT_INVITABLE", message: "This session changed before an invite could be generated" } });
+    }
+    return response.json({ session: publicSession(updated), inviteToken: token });
+  });
+
   router.post("/:id/join", async (request, response) => {
     const params = joinSessionParamsSchema.safeParse(request.params);
     const query = joinSessionQuerySchema.safeParse(request.query);
@@ -97,7 +123,7 @@ export function createSessionRouter(env: ServerEnv) {
     }
     let joined = session.student_id === request.authUser!.id
       ? session
-      : await sessions.join(session.id, request.authUser!.id);
+      : await sessions.join(session.id, request.authUser!.id, hashInvite(query.data.invite));
     if (!joined) {
       const current = await sessions.findById(session.id);
       if (current?.student_id === request.authUser!.id) {

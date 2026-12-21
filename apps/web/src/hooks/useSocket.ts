@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import { createSupabaseBrowserClient } from "../lib/supabase/client";
+import { getServerBaseUrl } from "../lib/serverUrl";
 
 export function useSocket() {
   const [socket, setSocket] = useState<Socket | null>(null);
@@ -15,7 +16,7 @@ export function useSocket() {
       const supabase = createSupabaseBrowserClient();
       const { data, error } = await supabase.auth.getSession();
       if (!active || error || !data.session) return;
-      connection = io(process.env.NEXT_PUBLIC_SERVER_URL ?? "http://localhost:4000", {
+      connection = io(getServerBaseUrl(), {
         auth: { token: data.session.access_token },
         transports: ["websocket"],
         autoConnect: false

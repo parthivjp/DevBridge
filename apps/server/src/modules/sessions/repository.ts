@@ -71,11 +71,31 @@ export class SessionRepository {
     return data as SessionRecord | null;
   }
 
-  async join(sessionId: string, studentId: string): Promise<SessionRecord | null> {
+  async join(sessionId: string, studentId: string, inviteTokenHash: string): Promise<SessionRecord | null> {
     const { data, error } = await this.admin
       .from("sessions")
       .update({ student_id: studentId })
       .eq("id", sessionId)
+      .eq("status", "scheduled")
+      .is("student_id", null)
+      .eq("invite_token_hash", inviteTokenHash)
+      .select("*")
+      .maybeSingle();
+    if (error) throw error;
+    return data as SessionRecord | null;
+  }
+
+  async replaceInviteToken(
+    sessionId: string,
+    mentorId: string,
+    inviteTokenHash: string,
+    expiresAt: string
+  ): Promise<SessionRecord | null> {
+    const { data, error } = await this.admin
+      .from("sessions")
+      .update({ invite_token_hash: inviteTokenHash, expires_at: expiresAt })
+      .eq("id", sessionId)
+      .eq("mentor_id", mentorId)
       .eq("status", "scheduled")
       .is("student_id", null)
       .select("*")

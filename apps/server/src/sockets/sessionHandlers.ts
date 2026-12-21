@@ -113,6 +113,9 @@ export function registerSessionHandlers(io: SocketServer, env: ServerEnv) {
       }
       socket.data.sessionId = session.id;
       socket.join(`session:${session.id}`);
+      const peerSockets = await io.in(`session:${session.id}`).fetchSockets();
+      const peer = peerSockets.find((member) => member.id !== socket.id && member.data.userId !== socket.data.userId);
+      socket.emit(socketEvents.peerStatus, { connected: Boolean(peer), userId: peer?.data.userId ?? null });
       const profile = await profiles.getProfile(socket.data.userId);
       socket.data.role = profile?.role;
       const history = await messages.list(session.id);
@@ -166,7 +169,9 @@ export function registerSessionHandlers(io: SocketServer, env: ServerEnv) {
         return socket.emit(socketEvents.error, { code: session?.status === "ended" ? "SESSION_ENDED" : "SESSION_INACTIVE", message: "This session is not active" });
       }
       const current = getLiveEditorState(session.id);
-      if (current && parsed.data.version < current.version) return;
+      if (current && parsed.data.version < current.version) {
+        return socket.emit(socketEvents.syncState, current);
+      }
       if (current && parsed.data.version === current.version && parsed.data.senderId === current.senderId) return;
       if (parsed.data.senderId !== socket.data.userId) return;
       const bucket = socketCounts.get(socket.id)?.editor;

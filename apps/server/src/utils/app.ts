@@ -11,6 +11,7 @@ import { errorHandler } from "../middleware/errorHandler";
 export function createApp(env: ServerEnv) {
   const app = express();
   app.disable("x-powered-by");
+  app.set("trust proxy", 1);
   app.use(attachRequestId);
   app.use(helmet());
   app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
