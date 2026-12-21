@@ -156,8 +156,11 @@ Create a Supabase project, then apply the SQL files in `supabase/migrations/` **
 | 1 | `202612140001_initial_schema.sql` | Creates the core profiles, sessions, messages, and code snapshot schema and policies. |
 | 2 | `202612160001_lock_profile_roles.sql` | Removes direct client-side profile updates, preventing users from changing their own role through the browser. |
 | 3 | `202612160002_latest_code_snapshot.sql` | Keeps the newest existing snapshot per session and adds the one-snapshot-per-session uniqueness required by snapshot upserts. |
+| 4 | `202612210001_harden_profile_creation.sql` | Reinstalls the Auth user profile trigger and safely handles missing or invalid role/name metadata. |
 
 If a migration is already applied to your project, do not manually run it again; apply only the missing migrations. In particular, the latest-snapshot migration is required for snapshot upserts, including saving final code when a mentor ends a session.
+
+For production confirmation emails, configure a custom SMTP provider in Supabase Auth, authorize your sender domain, and set the confirmation redirect allowlist. The branded confirmation template is in [`supabase/templates/confirmation.html`](supabase/templates/confirmation.html); setup and a profile-trigger verification query are in the [deployment guide](docs/deployment.md).
 
 Supabase provides the hosted database and authentication service. Vercel and Render do not require a separate database. See the [ER diagram](docs/er-diagram.md) for the main tables and relationships.
 

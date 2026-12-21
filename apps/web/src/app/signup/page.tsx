@@ -19,6 +19,8 @@ export default function SignupPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [confirmationPending, setConfirmationPending] = useState(false);
+  const [resending, setResending] = useState(false);
 
   useEffect(() => {
     setReturnTo(safeReturnPath(new URLSearchParams(window.location.search).get("next"), window.location.origin));
@@ -28,6 +30,7 @@ export default function SignupPage() {
     event.preventDefault();
     setError("");
     setNotice("");
+    setConfirmationPending(false);
     const parsed = signupSchema.safeParse({ email, password, role, displayName });
     if (!parsed.success) {
       setError("Use a valid name, email, and a strong password with uppercase, lowercase, and a number.");
@@ -49,7 +52,18 @@ export default function SignupPage() {
         }
       });
       if (signUpError) {
-        setError("Unable to create account. Check that the email is valid and not already registered.");
+        const details = `${signUpError.code ?? ""} ${signUpError.message}`.toLowerCase();
+        if (signUpError.status === 429 || details.includes("rate limit")) {
+          setError("Too many confirmation emails were requested. Wait a few minutes before trying again.");
+        } else if (details.includes("smtp") || details.includes("email") || details.includes("mail")) {
+          setError("Supabase could not send the confirmation email. Check the project's SMTP settings and email logs, then try resending.");
+          setConfirmationPending(Boolean(data.user && !data.session));
+          if (data.user && !data.session) {
+            setNotice("If the account was created, a confirmation link can be requested again below.");
+          }
+        } else {
+          setError("Unable to create account. Check your details and the Supabase Auth logs, then try again.");
+        }
         return;
       }
       if (!data.user) {
@@ -57,7 +71,8 @@ export default function SignupPage() {
         return;
       }
       if (!data.session) {
-        setNotice("Account created. Confirm your email using the link in your inbox, then log in.");
+        setNotice("Check your inbox for a confirmation link. After confirming your email, return here and log in.");
+        setConfirmationPending(true);
         return;
       }
       router.push(destination ?? "/dashboard");
@@ -65,6 +80,35 @@ export default function SignupPage() {
       setError("Unable to reach the account service. Check your connection and try again.");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function resendConfirmation() {
+    setError("");
+    setNotice("");
+    setResending(true);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const destination = safeReturnPath(new URLSearchParams(window.location.search).get("next"), window.location.origin);
+      const emailRedirect = new URL("/login", window.location.origin);
+      if (destination) emailRedirect.searchParams.set("next", destination);
+      const { error: resendError } = await supabase.auth.resend({
+        type: "signup",
+        email,
+        options: { emailRedirectTo: emailRedirect.toString() }
+      });
+      if (resendError) {
+        const details = `${resendError.code ?? ""} ${resendError.message}`.toLowerCase();
+        setError(resendError.status === 429 || details.includes("rate limit")
+          ? "Too many confirmation emails were requested. Wait a few minutes before trying again."
+          : "Unable to resend the confirmation email. Check the Supabase Auth logs and SMTP settings, then try again.");
+        return;
+      }
+      setNotice("If this address has a pending signup, a fresh confirmation link is on its way. Check your inbox and spam folder.");
+    } catch {
+      setError("Unable to reach the email service. Check your connection and try again.");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -77,6 +121,16 @@ export default function SignupPage() {
         <div role="status" className="mb-5 rounded-xl border border-emerald-300/20 bg-emerald-300/[0.07] px-4 py-3 text-sm text-emerald-100">
           <p>{notice}</p>
           <p className="mt-2 text-emerald-100/70">After confirming your email, <Link href={loginHref} className="font-semibold underline underline-offset-4">log in to continue</Link>.</p>
+          {confirmationPending && (
+            <button
+              type="button"
+              onClick={resendConfirmation}
+              disabled={resending}
+              className="mt-4 text-sm font-semibold text-cyan-200 underline underline-offset-4 hover:text-cyan-100 disabled:opacity-60"
+            >
+              {resending ? "Sending confirmation email..." : "Resend confirmation email"}
+            </button>
+          )}
         </div>
       )}
       <form onSubmit={submit} className="space-y-4">

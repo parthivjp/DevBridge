@@ -2,23 +2,25 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SignupPage from "./page";
 
-const { signUp } = vi.hoisted(() => ({ signUp: vi.fn() }));
+const { signUp, resend } = vi.hoisted(() => ({ signUp: vi.fn(), resend: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() })
 }));
 
 vi.mock("../../lib/supabase/client", () => ({
-  createSupabaseBrowserClient: () => ({ auth: { signUp } })
+  createSupabaseBrowserClient: () => ({ auth: { signUp, resend } })
 }));
 
 describe("signup role selection", () => {
   beforeEach(() => {
     signUp.mockReset();
+    resend.mockReset();
     signUp.mockResolvedValue({
       data: { user: { id: "00000000-0000-4000-8000-000000000001" }, session: { access_token: "test-token" } },
       error: null
     });
+    resend.mockResolvedValue({ data: { user: null }, error: null });
   });
 
   it("sends the selected mentor role to Supabase signup metadata", async () => {
@@ -36,5 +38,43 @@ describe("signup role selection", () => {
         emailRedirectTo: expect.stringContaining("/login")
       })
     }));
+  });
+
+  it("offers a confirmation resend and redirects it back to login", async () => {
+    signUp.mockResolvedValue({
+      data: { user: { id: "00000000-0000-4000-8000-000000000002" }, session: null },
+      error: null
+    });
+
+    render(<SignupPage />);
+    fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "Demo Student" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "student@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "StudentPass123!" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(await screen.findByText(/Check your inbox for a confirmation link/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Resend confirmation email" }));
+
+    await waitFor(() => expect(resend).toHaveBeenCalledWith(expect.objectContaining({
+      type: "signup",
+      email: "student@example.com",
+      options: { emailRedirectTo: expect.stringContaining("/login") }
+    })));
+  });
+
+  it("explains confirmation delivery errors and keeps a resend option available", async () => {
+    signUp.mockResolvedValue({
+      data: { user: { id: "00000000-0000-4000-8000-000000000003" }, session: null },
+      error: { code: "unexpected_failure", message: "Error sending confirmation email", status: 500 }
+    });
+
+    render(<SignupPage />);
+    fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "Demo Student" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "student@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "StudentPass123!" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("SMTP settings and email logs");
+    expect(screen.getByRole("button", { name: "Resend confirmation email" })).toBeTruthy();
   });
 });
