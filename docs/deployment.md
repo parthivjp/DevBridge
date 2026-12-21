@@ -13,7 +13,7 @@ In Supabase Authentication URL Configuration:
 
 ## 2. Deploy the API to Render
 
-1. In Render, create a **Blueprint** from this repository and use the root `render.yaml`.
+1. In Render, create a **Blueprint** from this repository and use the root `render.yaml`. Its build command explicitly installs dev dependencies because TypeScript is required during compilation even though the service runs with `NODE_ENV=production`.
 2. Provide `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` as Render environment secrets. Never add the service-role key to Vercel.
 3. Set `WEB_ORIGIN` to the Vercel production origin (`https://<your-app>.vercel.app`, no trailing slash). It must match the browser origin exactly. If you have not created the Vercel project yet, use a temporary valid HTTPS origin and update it after deploying the web app.
 4. Choose an always-on Render web-service plan for production. A sleeping service can delay API requests and disconnect real-time sessions.
